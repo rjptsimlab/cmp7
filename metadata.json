@@ -1,0 +1,6 @@
+{
+  "name": "The Product Workshop",
+  "description": "A Pune-based software and product engineering company website featuring an interactive blueprint hero, build process, product workbench, product planner, case study library, and engineering notes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
