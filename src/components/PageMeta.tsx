@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { SITE_CONFIG } from '../data/siteConfig';
 
 interface PageMetaProps {
   title: string;
@@ -10,9 +11,9 @@ export function PageMeta({ title, description }: PageMetaProps) {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const fullTitle = `${title} — The Product Workshop`;
+    const fullTitle = `${title} — ${SITE_CONFIG.brandName}`;
     document.title = title === 'Home'
-      ? 'The Product Workshop — Software & Product Engineering from Pune'
+      ? `${SITE_CONFIG.brandName} — Software & Product Engineering from Pune`
       : fullTitle;
 
     const updateMeta = (selector: string, attribute: string, value: string) => {
@@ -33,7 +34,7 @@ export function PageMeta({ title, description }: PageMetaProps) {
 
     const resolvedTitle =
       title === 'Home'
-        ? 'The Product Workshop — Software & Product Engineering from Pune'
+        ? `${SITE_CONFIG.brandName} — Software & Product Engineering from Pune`
         : fullTitle;
 
     updateMeta('meta[name="description"]', 'content', description);

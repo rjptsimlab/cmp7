@@ -4,29 +4,17 @@ import { ArrowUpRight } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { SITE_CONFIG } from '../data/siteConfig';
 
-function WorkshopMonogram({ inverted = false }: { inverted?: boolean }) {
+function WorkshopMonogram() {
   return (
-    <svg
-      width="26"
-      height="26"
-      viewBox="0 0 26 26"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <rect
-        x="0.75"
-        y="0.75"
-        width="24.5"
-        height="24.5"
-        fill={inverted ? '#191E26' : '#FFFFFF'}
-        stroke={inverted ? 'rgba(255,255,255,0.28)' : '#191E26'}
-        strokeWidth="1.25"
+    <div className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 overflow-hidden rounded-[3px] flex items-center justify-center bg-white">
+      <img
+        src={SITE_CONFIG.logo}
+        alt={`${SITE_CONFIG.brandName} logo`}
+        width={48}
+        height={48}
+        className="w-full h-full object-contain scale-[1.22]"
       />
-      <rect x="5" y="5" width="7" height="16" fill={inverted ? '#FFFFFF' : '#191E26'} />
-      <rect x="14" y="5" width="7" height="7" fill="#3156D8" />
-      <rect x="14" y="14" width="7" height="7" fill="#C6F36B" />
-    </svg>
+    </div>
   );
 }
 

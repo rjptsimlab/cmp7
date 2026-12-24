@@ -154,27 +154,15 @@ export function BlueprintFooter() {
                 Block A · Company
               </span>
               <Link to="/" className="inline-flex items-center gap-3 group">
-                <svg
-                  width="26"
-                  height="26"
-                  viewBox="0 0 26 26"
-                  fill="none"
-                  aria-hidden="true"
-                  className="shrink-0"
-                >
-                  <rect
-                    x="0.75"
-                    y="0.75"
-                    width="24.5"
-                    height="24.5"
-                    fill="#191E26"
-                    stroke="rgba(255,255,255,0.32)"
-                    strokeWidth="1.25"
+                <div className="w-12 h-12 shrink-0 overflow-hidden rounded-[3px] bg-white flex items-center justify-center">
+                  <img
+                    src={SITE_CONFIG.logo}
+                    alt={`${SITE_CONFIG.brandName} logo`}
+                    width={48}
+                    height={48}
+                    className="w-full h-full object-contain scale-[1.18]"
                   />
-                  <rect x="5" y="5" width="7" height="16" fill="#FFFFFF" />
-                  <rect x="14" y="5" width="7" height="7" fill="#3156D8" />
-                  <rect x="14" y="14" width="7" height="7" fill="#C6F36B" />
-                </svg>
+                </div>
                 <span className="font-display text-xl font-semibold tracking-tight text-white group-hover:text-[#C6F36B] transition-colors">
                   {SITE_CONFIG.brandName}
                 </span>

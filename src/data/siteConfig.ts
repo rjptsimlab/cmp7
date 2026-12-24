@@ -26,7 +26,8 @@ export interface Principle {
 }
 
 export const SITE_CONFIG = {
-  brandName: 'The Product Workshop',
+  brandName: 'Oltrexia Software Labs',
+  logo: '/logo.png',
   legalNamePlaceholder: '[Company Legal Name]',
   tagline: 'Think Clearly. Build Carefully. Improve Continuously.',
   secondaryTagline: 'From Pune, with a mindset for building better technology.',

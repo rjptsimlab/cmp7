@@ -39,7 +39,7 @@ export function CareersPage() {
     <>
       <PageMeta
         title="Careers"
-        description="Working culture, engineering discipline, and future hiring roles at The Product Workshop in Pune."
+        description={`Working culture, engineering discipline, and future hiring roles at ${SITE_CONFIG.brandName} in Pune.`}
       />
 
       <section className="bg-white border-b border-[#DCE1E8] py-16 lg:py-24">

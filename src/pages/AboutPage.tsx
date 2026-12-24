@@ -11,7 +11,7 @@ export function AboutPage() {
     <>
       <PageMeta
         title="About — Identity, Story & Origin"
-        description="The story, culture, Pune origin, mission, values, editable founder fields, and general FAQs for The Product Workshop."
+        description={`The story, culture, Pune origin, mission, values, editable founder fields, and general FAQs for ${SITE_CONFIG.brandName}.`}
       />
 
       <section className="bg-white border-b border-[#DCE1E8] py-16 lg:py-24">

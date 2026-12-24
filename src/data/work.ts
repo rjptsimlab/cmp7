@@ -86,7 +86,7 @@ export const WORK_PROJECTS: WorkCaseStudy[] = [
     outcomeNote:
       'Prepared as an illustrative demonstration of workflow architecture and interface structure. No external client deployment or commercial metric is claimed.',
     disclaimer:
-      'This entry is a Demonstration Project authored by The Product Workshop to show engineering approach and interface design. Replace or archive when verified client case studies are published.',
+      `This entry is a Demonstration Project authored by ${SITE_CONFIG.brandName} to show engineering approach and interface design. Replace or archive when verified client case studies are published.`,
     relatedServiceSlugs: ['software-engineering', 'ui-ux-design'],
     relatedInsightSlugs: ['designing-better-business-workflows', 'choosing-the-right-database'],
   },

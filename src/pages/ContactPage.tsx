@@ -134,7 +134,7 @@ ${form.requirements || '—'}
 ${form.additionalInfo || '—'}
 
 ---
-*Generated locally from The Product Workshop website. Connect a backend or email service before production delivery.*
+*Generated locally from Oltrexia Software Labs website. Connect a backend or email service before production delivery.*
 `;
     downloadFile('project-brief.md', md, 'text/markdown;charset=utf-8');
   };
