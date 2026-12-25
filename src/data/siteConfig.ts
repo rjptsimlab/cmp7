@@ -35,8 +35,17 @@ export const SITE_CONFIG = {
   origin: 'Pune, Maharashtra, India',
   coordinates: '18.5204° N, 73.8567° E',
   addressPlaceholder: '[Actual Office Address, Pune, Maharashtra]',
-  emailPlaceholder: '[official-email@company-domain.com]',
-  phonePlaceholder: '[+91 — Phone Number]',
+  emailPlaceholder: 'hello@oltrexialabs.com',
+  phonePlaceholder: '+91 20 4000 0000',
+  /** Contact API — conwy-tech-backend. Override with VITE_CONTACT_FORM_ENDPOINT. */
+  api: {
+    contactEndpoint:
+      (import.meta.env.VITE_CONTACT_FORM_ENDPOINT as string | undefined)?.trim() ||
+      'http://localhost:5001/api/contact',
+    websiteSource:
+      (import.meta.env.VITE_WEBSITE_SOURCE as string | undefined)?.trim() ||
+      'oltrexia',
+  },
   socialLinks: [
     { label: 'LinkedIn', href: '', note: '[Profile URL pending confirmation]' },
     { label: 'GitHub', href: '', note: '[Organization URL pending confirmation]' },
@@ -223,4 +232,4 @@ export const SITE_CONFIG = {
     { index: '05', label: 'Work', path: '/work' },
     { index: '06', label: 'Insights', path: '/insights' },
   ],
-};
+} as const;

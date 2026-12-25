@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Download, CheckCircle2, RotateCcw } from 'lucide-react';
+import { Download, CheckCircle2, RotateCcw, Send, Loader2, CircleAlert } from 'lucide-react';
 import { PageMeta } from '../components/PageMeta';
 import { SITE_CONFIG } from '../data/siteConfig';
 
@@ -35,7 +35,25 @@ const INITIAL_FORM: ProjectEnquiry = {
   consent: false,
 };
 
-const PLATFORM_CHOICES = ['Web application', 'Mobile app (iOS / Android)', 'Admin console', 'API / integration', 'AI-assisted workflow'];
+const PLATFORM_CHOICES = [
+  'Web application',
+  'Mobile app (iOS / Android)',
+  'Admin console',
+  'API / integration',
+  'AI-assisted workflow',
+];
+
+// Matches backend validator: phone 7–30 chars
+const PHONE_RE = /^[+\d][\d\s\-()]{6,}$/;
+
+type FieldErrors = Partial<Record<keyof ProjectEnquiry, string>>;
+
+interface BackendResponse {
+  success?: boolean;
+  id?: string;
+  message?: string;
+  errors?: string[] | Record<string, string>;
+}
 
 function downloadFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type });
@@ -60,8 +78,11 @@ export function ContactPage() {
     return INITIAL_FORM;
   });
 
-  const [errors, setErrors] = useState<Partial<Record<keyof ProjectEnquiry, string>>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [reference, setReference] = useState('');
 
   const updateField = <K extends keyof ProjectEnquiry>(key: K, value: ProjectEnquiry[K]) => {
     const next = { ...form, [key]: value };
@@ -84,33 +105,136 @@ export function ContactPage() {
   };
 
   const validate = (): boolean => {
-    const nextErrors: Partial<Record<keyof ProjectEnquiry, string>> = {};
+    const nextErrors: FieldErrors = {};
     if (!form.name.trim()) nextErrors.name = 'Please enter your name.';
     if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       nextErrors.email = 'Please enter a valid email address.';
+    }
+    const phone = form.phone.trim();
+    if (!phone) {
+      nextErrors.phone = 'Please enter your phone number.';
+    } else if (!PHONE_RE.test(phone)) {
+      nextErrors.phone = 'Please enter a valid phone number (min 7 digits).';
     }
     if (!form.requirements.trim() || form.requirements.trim().length < 20) {
       nextErrors.requirements = 'Please describe the main requirement (at least 20 characters).';
     }
     if (!form.consent) {
-      nextErrors.consent = 'Please confirm you understand this brief is saved locally for now.';
+      nextErrors.consent = 'Please confirm you consent to submit this enquiry.';
     }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
     if (!validate()) return;
+
+    // Build the message body. The backend stores `message` verbatim.
+    const brief = [
+      form.requirements.trim(),
+      '',
+      '— Project brief —',
+      `Industry: ${form.industry}`,
+      `Project Type: ${form.projectType}`,
+      `Project Stage: ${form.projectStage}`,
+      `Platforms: ${form.platforms.join(', ') || '—'}`,
+      `Timeline: ${form.timeline}`,
+      `Budget: ${form.budget}`,
+      form.additionalInfo.trim() ? `\nAdditional context:\n${form.additionalInfo.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const payload = {
+      websiteSource: SITE_CONFIG.api.websiteSource,
+      name: form.name.trim(),
+      email: form.email.trim().toLowerCase(),
+      phone: form.phone.trim(),
+      subject: 'sales',
+      message: brief,
+      company: form.company.trim(),
+      budget: form.budget,
+      metadata: {
+        industry: form.industry,
+        projectType: form.projectType,
+        projectStage: form.projectStage,
+        platforms: form.platforms,
+        timeline: form.timeline,
+        budget: form.budget,
+        additionalInfo: form.additionalInfo.trim(),
+        company: form.company.trim(),
+        consent: form.consent,
+        source: 'contact-form',
+        page: window.location.pathname,
+        source_url: window.location.href,
+        referrer: document.referrer || '',
+        site_name: SITE_CONFIG.brandName,
+        sent_at: new Date().toISOString(),
+      },
+      referrer: document.referrer || '',
+    };
+
+    setSubmitting(true);
     try {
-      localStorage.setItem(
-        'tpw_project_brief_last_staged',
-        JSON.stringify({ ...form, stagedAt: new Date().toISOString() })
-      );
-    } catch {
-      // ignore
+      const res = await fetch(SITE_CONFIG.api.contactEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      let body: BackendResponse | null = null;
+      try {
+        body = (await res.json()) as BackendResponse;
+      } catch {
+        // non-JSON response
+      }
+
+      if (!res.ok || body?.success !== true) {
+        // Map backend validator errors to form fields
+        if (body?.errors) {
+          const mapped: FieldErrors = {};
+          if (Array.isArray(body.errors)) {
+            for (const msg of body.errors) {
+              const field = msg.match(/^(websiteSource|name|email|phone|message|company)\b/)?.[1];
+              if (field === 'name') mapped.name = msg;
+              else if (field === 'message') mapped.requirements = msg;
+              else if (field === 'phone') mapped.phone = msg;
+              else if (field === 'email') mapped.email = msg;
+              else if (field === 'company') mapped.company = msg;
+            }
+          } else {
+            Object.assign(mapped, body.errors);
+          }
+          if (Object.keys(mapped).length > 0) setErrors(mapped);
+        }
+        setSubmitError(
+          body?.message ||
+            (res.status === 429
+              ? 'Too many submissions from this connection. Please wait a few minutes or email us directly.'
+              : `We could not submit your enquiry (${res.status}). Please try again or email ${SITE_CONFIG.emailPlaceholder}.`),
+        );
+        return;
+      }
+
+      // Success — save id as reference, show confirmation
+      setReference(body.id || `ENQ-${Date.now().toString(36).toUpperCase()}`);
+      try {
+        localStorage.setItem(
+          'tpw_project_brief_last_staged',
+          JSON.stringify({ ...form, stagedAt: new Date().toISOString() }),
+        );
+      } catch {
+        // ignore
+      }
+      setSubmitted(true);
+    } catch (err) {
+      console.error('[contact]', err);
+      setSubmitError('Could not reach the server. Check your connection and try again.');
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitted(true);
   };
 
   const handleDownloadMarkdown = () => {
@@ -134,7 +258,7 @@ ${form.requirements || '—'}
 ${form.additionalInfo || '—'}
 
 ---
-*Generated locally from Oltrexia Software Labs website. Connect a backend or email service before production delivery.*
+*Generated locally from ${SITE_CONFIG.brandName} website.*
 `;
     downloadFile('project-brief.md', md, 'text/markdown;charset=utf-8');
   };
@@ -147,6 +271,8 @@ ${form.additionalInfo || '—'}
     setForm(INITIAL_FORM);
     setErrors({});
     setSubmitted(false);
+    setSubmitError('');
+    setReference('');
     try {
       localStorage.removeItem('tpw_project_brief_draft');
     } catch {
@@ -165,7 +291,7 @@ ${form.additionalInfo || '—'}
         <div className="max-w-[1360px] mx-auto px-5 sm:px-8">
           <p className="font-mono text-xs text-[#3156D8] mb-4">Project Discussion</p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-[-0.03em] leading-[1.08] text-[#191E26] max-w-3xl mb-6">
-            Let’s define what needs to be built.
+            Let's define what needs to be built.
           </h1>
           <p className="text-base sm:text-lg text-[#525D6D] leading-relaxed max-w-2xl">
             Fill out the structured questionnaire below to organize your requirements. You can save
@@ -176,10 +302,10 @@ ${form.additionalInfo || '—'}
 
       <section className="bg-[#F2F4F7] py-16 lg:py-24">
         <div className="max-w-[1360px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Contact details & integration honesty notice */}
+          {/* Contact details */}
           <aside className="lg:col-span-4 space-y-6">
             <div className="bg-white border border-[#DCE1E8] p-7 space-y-4">
-              <h2 className="font-mono text-xs text-[#525D6D]">Company details (editable)</h2>
+              <h2 className="font-mono text-xs text-[#525D6D]">Company details</h2>
               <div className="space-y-3 text-sm">
                 <div>
                   <p className="font-mono text-[11px] text-[#525D6D]">Origin</p>
@@ -201,14 +327,14 @@ ${form.additionalInfo || '—'}
             </div>
 
             <div className="bg-[#191E26] text-white p-7 space-y-3">
-              <p className="font-mono text-xs text-[#C6F36B]">Delivery status notice</p>
+              <p className="font-mono text-xs text-[#C6F36B]">Privacy notice</p>
               <p className="text-sm text-[#F2F4F7] leading-relaxed">
-                This frontend build does not transmit emails or write to a live CRM yet. Validated
-                briefs are stored locally in your browser and can be downloaded cleanly as files.
+                Your project brief is sent securely to {SITE_CONFIG.brandName} and stored to
+                respond to your enquiry. We never share your details with third parties.
               </p>
               <p className="text-xs text-[#AEB6C2] leading-relaxed">
-                Connect an API route, email provider, or database endpoint to enable live enquiry
-                delivery.
+                You can also download a local copy of your brief as Markdown or JSON for your
+                records.
               </p>
             </div>
 
@@ -243,7 +369,7 @@ ${form.additionalInfo || '—'}
             </div>
           </aside>
 
-          {/* Main structured questionnaire */}
+          {/* Main questionnaire */}
           <div className="lg:col-span-8 bg-white border border-[#DCE1E8] p-7 sm:p-10">
             {submitted ? (
               <div className="space-y-6">
@@ -251,13 +377,15 @@ ${form.additionalInfo || '—'}
                   <CheckCircle2 className="w-6 h-6 text-[#3156D8] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
                     <h2 className="font-display text-2xl font-semibold text-[#191E26] mb-2">
-                      Project brief validated &amp; staged locally
+                      Project brief received
                     </h2>
                     <p className="text-sm text-[#525D6D] leading-relaxed">
-                      Your project brief passed validation and is saved in this browser. It has{' '}
-                      <strong className="text-[#191E26]">not</strong> been sent over email yet
-                      because backend email delivery is not configured in this preview. Download a
-                      copy below to share directly.
+                      Thank you, <strong className="text-[#191E26]">{form.name}</strong>. Your
+                      project brief regarding{' '}
+                      <strong className="text-[#191E26]">{form.projectType}</strong> has been
+                      recorded with reference{' '}
+                      <strong className="text-[#191E26] tabular-nums">{reference}</strong>. Our
+                      team will respond within one business day.
                     </p>
                   </div>
                 </div>
@@ -324,15 +452,18 @@ ${form.additionalInfo || '—'}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label htmlFor="contact-phone" className="block text-xs font-mono text-[#525D6D] mb-1.5">
-                      Phone
+                      Phone *
                     </label>
                     <input
                       id="contact-phone"
                       type="tel"
+                      autoComplete="tel"
                       value={form.phone}
                       onChange={(e) => updateField('phone', e.target.value)}
                       className="w-full px-3.5 py-2.5 text-sm border border-[#DCE1E8] bg-[#F2F4F7]/50 focus:bg-white focus:border-[#3156D8]"
+                      required
                     />
+                    {errors.phone && <p className="text-xs text-red-700 mt-1">{errors.phone}</p>}
                   </div>
                   <div>
                     <label htmlFor="contact-company" className="block text-xs font-mono text-[#525D6D] mb-1.5">
@@ -505,20 +636,37 @@ ${form.additionalInfo || '—'}
                       className="mt-1 w-4 h-4 accent-[#3156D8]"
                     />
                     <span className="text-xs text-[#525D6D] leading-relaxed">
-                      I understand that this preview validates and saves my project brief locally
-                      in my browser only, and does not transmit data to an external server until a
-                      backend integration is configured.
+                      I consent to {SITE_CONFIG.brandName} processing these details to respond to
+                      this enquiry.
                     </span>
                   </label>
                   {errors.consent && <p className="text-xs text-red-700 mt-1.5">{errors.consent}</p>}
                 </div>
 
+                {submitError && (
+                  <div role="alert" className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 text-xs text-red-800">
+                    <CircleAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
                 <div className="pt-2 flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    className="px-6 py-3 bg-[#3156D8] text-white text-sm font-medium hover:bg-[#2645B5] transition-colors cursor-pointer"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-[#3156D8] text-white text-sm font-medium hover:bg-[#2645B5] disabled:opacity-60 transition-colors cursor-pointer"
                   >
-                    Validate &amp; Stage Brief
+                    {submitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        Sending…
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4" aria-hidden="true" />
+                        Send Project Brief
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
